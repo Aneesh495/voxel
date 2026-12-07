@@ -96,12 +96,37 @@ static void test_regression_string_padding_trim(void) {
     printf("VERIFIED FIXED\n");
 }
 
+// Bug 5 Regression Test: Truncated Explicit VR Header Over-read
+// Issue: a short-form explicit VR header needs 8 bytes (tag, VR, 16-bit length),
+// but the reader only checked for 6 before reading the length, so a file ending
+// right after the VR read two bytes past the buffer and then underflowed the
+// remaining-length clamp.
+// Fix: require 8 bytes before decoding a short-form length.
+static void test_regression_truncated_explicit_header(void) {
+    printf("[REGRESSION] Bug 5: Truncated Explicit VR Header Over-read... ");
+    const size_t len = 132 + 6;
+    uint8_t *buf = calloc(1, len); // exact size so ASan flags any over-read
+    assert(buf != NULL);
+    memcpy(buf + 128, "DICM", 4);
+    buf[132] = 0x02; buf[133] = 0x00;  // group 0x0002
+    buf[134] = 0x00; buf[135] = 0x00;  // element 0x0000
+    buf[136] = 'U'; buf[137] = 'L';    // short-form VR, length bytes missing
+
+    dicom_dataset_t *ds = dicom_part10_read_memory(buf, len);
+    assert(ds != NULL);
+    assert(ds->count == 0);
+    dicom_dataset_destroy(ds);
+    free(buf);
+    printf("PASSED\n");
+}
+
 int main(void) {
     printf("=== Test-Driven Bug Discovery & Regression Suite ===\n");
     test_regression_transfer_syntax_prefix();
     test_regression_signed_pixel_rescale();
     test_regression_trilinear_boundary_clamp();
     test_regression_string_padding_trim();
+    test_regression_truncated_explicit_header();
     printf("=== All Regression Tests Passed! Zero Defects Verified ===\n\n");
     return 0;
 }

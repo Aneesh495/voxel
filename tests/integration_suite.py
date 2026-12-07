@@ -199,6 +199,9 @@ def test_dimse_socket_handshake():
                 break
             resp_body += chunk
         assert len(resp_body) == pdu_len, "Incomplete A-ASSOCIATE-AC body"
+        # The AC echoes both AE titles at the same offsets as the RQ (PS3.8 9.3.3).
+        assert resp_body[4:20] == called_ae_padded, f"Called AE echoed as {resp_body[4:20]!r}"
+        assert resp_body[20:36] == calling_ae_padded, f"Calling AE echoed as {resp_body[20:36]!r}"
         log_test("DIMSE Protocol: A-ASSOCIATE-RQ -> A-ASSOCIATE-AC", True, "Negotiated Presentation Context 1")
 
         # Send A-RELEASE-RQ PDU (Type 0x05)

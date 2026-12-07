@@ -306,6 +306,17 @@ static void *http_thread_entry(void *arg) {
     return NULL;
 }
 
+static bool read_exact(int fd, uint8_t *buf, size_t len) {
+    size_t got = 0;
+    while (got < len) {
+        ssize_t n = read(fd, buf + got, len - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        got += (size_t)n;
+    }
+    return true;
+}
+
 static void handle_dicom_client(pacs_server_t *srv, int client_fd) {
     dimse_association_t *assoc = dimse_association_create(srv->config.ae_title);
     if (!assoc) {
@@ -313,10 +324,17 @@ static void handle_dicom_client(pacs_server_t *srv, int client_fd) {
         return;
     }
 
-    uint8_t rx_buf[16384];
+    // Large enough for the 64 KiB maximum PDU length advertised in the A-ASSOCIATE-AC.
+    uint8_t rx_buf[6 + 65536];
     while (srv->is_running) {
-        ssize_t n = read(client_fd, rx_buf, sizeof(rx_buf));
-        if (n <= 0) break;
+        // TCP is a byte stream: a PDU may arrive split across reads (or
+        // several in one), so frame it by the length in its 6-byte header.
+        if (!read_exact(client_fd, rx_buf, 6)) break;
+        uint32_t body_len = ((uint32_t)rx_buf[2] << 24) | ((uint32_t)rx_buf[3] << 16) |
+                            ((uint32_t)rx_buf[4] << 8) | (uint32_t)rx_buf[5];
+        if (body_len > sizeof(rx_buf) - 6) break;
+        if (!read_exact(client_fd, rx_buf + 6, body_len)) break;
+        ssize_t n = (ssize_t)(6 + body_len);
 
         uint8_t pdu_type = rx_buf[0];
 

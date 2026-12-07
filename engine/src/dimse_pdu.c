@@ -33,8 +33,10 @@ bool dimse_process_associate_rq(
     // Read Called and Calling AE Titles
     char called[17] = {0};
     char calling[17] = {0};
-    memcpy(called, pdu_bytes + 12, 16);
-    memcpy(calling, pdu_bytes + 28, 16);
+    // PS3.8 A-ASSOCIATE-RQ layout: 6-byte PDU header, protocol version (2),
+    // reserved (2), Called AE (bytes 10-25), Calling AE (bytes 26-41).
+    memcpy(called, pdu_bytes + 10, 16);
+    memcpy(calling, pdu_bytes + 26, 16);
 
     // Strip trailing whitespace
     for (int i = 15; i >= 0 && called[i] == ' '; i--) called[i] = '\0';
@@ -51,16 +53,20 @@ bool dimse_process_associate_rq(
         uint8_t item_type = pdu_bytes[cursor];
         uint16_t item_len = ((uint16_t)pdu_bytes[cursor + 2] << 8) | (uint16_t)pdu_bytes[cursor + 3];
 
+        size_t end_item = cursor + 4 + (size_t)item_len;
+        if (end_item > pdu_len) return false; // Item claims more bytes than were received
+
         if (item_type == 0x20) { // Presentation Context Item (RQ)
+            if (item_len < 4) return false;
             uint8_t ctx_id = pdu_bytes[cursor + 4];
             size_t sub_cursor = cursor + 8;
-            size_t end_item = cursor + 4 + item_len;
 
             char abstract_syntax[64] = {0};
 
             while (sub_cursor + 4 <= end_item) {
                 uint8_t sub_type = pdu_bytes[sub_cursor];
                 uint16_t sub_len = ((uint16_t)pdu_bytes[sub_cursor + 2] << 8) | (uint16_t)pdu_bytes[sub_cursor + 3];
+                if (sub_cursor + 4 + (size_t)sub_len > end_item) return false;
 
                 if (sub_type == 0x30) { // Abstract Syntax
                     size_t c_len = (sub_len < 63) ? sub_len : 63;

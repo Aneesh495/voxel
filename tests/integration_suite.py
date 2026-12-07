@@ -145,7 +145,7 @@ def test_dicomweb_qido_and_wado():
         assert png_data[:8] == b"\x89PNG\r\n\x1a\n", "PNG signature bytes mismatch"
         log_test("DICOMweb WADO-RS: GET /rendered (Window/Level 8-bit PNG)", True, f"Generated {len(png_data)} bytes valid PNG")
 
-def test_dimse_socket_handshake():
+def test_dimse_socket_handshake(split_rq=False):
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(3.0)
     sock.connect(("127.0.0.1", DIMSE_PORT))
@@ -184,7 +184,14 @@ def test_dimse_socket_handshake():
         pdu_body = struct.pack(">H", 1) + b"\x00\x00" + called_ae_padded + calling_ae_padded + reserved_32 + variable_items
         pdu_header = struct.pack(">BBI", 0x01, 0, len(pdu_body))
         
-        sock.sendall(pdu_header + pdu_body)
+        rq = pdu_header + pdu_body
+        if split_rq:
+            # Deliver the PDU in two TCP segments, as a real network may.
+            sock.sendall(rq[:20])
+            time.sleep(0.2)
+            sock.sendall(rq[20:])
+        else:
+            sock.sendall(rq)
 
         # Receive A-ASSOCIATE-AC PDU (Type 0x02)
         resp_hdr = sock.recv(6)
@@ -202,7 +209,8 @@ def test_dimse_socket_handshake():
         # The AC echoes both AE titles at the same offsets as the RQ (PS3.8 9.3.3).
         assert resp_body[4:20] == called_ae_padded, f"Called AE echoed as {resp_body[4:20]!r}"
         assert resp_body[20:36] == calling_ae_padded, f"Calling AE echoed as {resp_body[20:36]!r}"
-        log_test("DIMSE Protocol: A-ASSOCIATE-RQ -> A-ASSOCIATE-AC", True, "Negotiated Presentation Context 1")
+        label = " (RQ split across TCP segments)" if split_rq else ""
+        log_test("DIMSE Protocol: A-ASSOCIATE-RQ -> A-ASSOCIATE-AC" + label, True, "Negotiated Presentation Context 1")
 
         # Send A-RELEASE-RQ PDU (Type 0x05)
         rel_body = b"\x00\x00\x00\x00"
@@ -253,6 +261,7 @@ def main():
         test_http_web_workstation()
         test_dicomweb_qido_and_wado()
         test_dimse_socket_handshake()
+        test_dimse_socket_handshake(split_rq=True)
 
         print(f"\n{COLOR_GREEN}{COLOR_BOLD}All End-to-End Integration Tests Passed Successfully!{COLOR_RESET}\n")
 

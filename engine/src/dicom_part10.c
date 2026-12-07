@@ -56,6 +56,7 @@ dicom_dataset_t *dicom_part10_read_memory(const uint8_t *buffer, size_t length) 
                           ((uint32_t)buffer[cursor + 11] << 24);
                 cursor += 12;
             } else {
+                if (cursor + 8 > length) break;
                 val_len = (uint32_t)buffer[cursor + 6] | ((uint32_t)buffer[cursor + 7] << 8);
                 cursor += 8;
             }

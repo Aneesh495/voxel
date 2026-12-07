@@ -16,9 +16,9 @@ static void test_association_negotiation(void) {
     rq[1] = 0x00;
 
     // Called AE: "VOXEL_PACS      "
-    memcpy(rq + 12, "VOXEL_PACS      ", 16);
+    memcpy(rq + 10, "VOXEL_PACS      ", 16);
     // Calling AE: "CLIENT_SCU      "
-    memcpy(rq + 28, "CLIENT_SCU      ", 16);
+    memcpy(rq + 26, "CLIENT_SCU      ", 16);
 
     // Presentation Context item at offset 74
     rq[74] = 0x20; // Presentation Context Item
@@ -95,9 +95,53 @@ static void test_command_generation(void) {
     printf("PASSED\n");
 }
 
+/* Exact-size heap copy so AddressSanitizer flags any read past pdu_len. */
+static bool process_exact(dimse_association_t *assoc, const uint8_t *src, size_t len) {
+    uint8_t *buf = malloc(len);
+    assert(buf != NULL);
+    memcpy(buf, src, len);
+    uint8_t ac[2048];
+    size_t ac_len = 0;
+    bool ok = dimse_process_associate_rq(assoc, buf, len, ac, &ac_len);
+    free(buf);
+    return ok;
+}
+
+static void test_association_rejects_truncated_items(void) {
+    printf("[TEST] A-ASSOCIATE-RQ Truncated Item Rejection... ");
+    dimse_association_t *assoc = dimse_association_create("VOXEL_PACS");
+    assert(assoc != NULL);
+
+    uint8_t rq[96];
+    memset(rq, 0, sizeof(rq));
+    rq[0] = PDU_A_ASSOCIATE_RQ;
+    rq[7] = 0x01;
+    memcpy(rq + 10, "VOXEL_PACS      ", 16);
+    memcpy(rq + 26, "CLIENT_SCU      ", 16);
+
+    /* Presentation context item whose length runs past the received bytes. */
+    rq[74] = 0x20;
+    rq[76] = 0x01;
+    rq[77] = 0x00; /* item_len = 256, only 12 bytes follow */
+    rq[78] = 0x01;
+    rq[82] = 0x30;
+    rq[84] = 0x00;
+    rq[85] = 0x40; /* abstract syntax claims 64 bytes */
+    assert(!process_exact(assoc, rq, 90));
+
+    /* Well-sized item whose abstract-syntax sub-item overruns the item. */
+    rq[76] = 0x00;
+    rq[77] = 12;
+    assert(!process_exact(assoc, rq, 90));
+
+    dimse_association_destroy(assoc);
+    printf("PASSED\n");
+}
+
 int main(void) {
     printf("=== DIMSE Protocol & Association Unit Test Suite ===\n");
     test_association_negotiation();
+    test_association_rejects_truncated_items();
     test_command_generation();
     printf("=== All DIMSE Protocol Unit Tests Passed! ===\n\n");
     return 0;

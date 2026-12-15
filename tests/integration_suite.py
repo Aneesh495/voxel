@@ -13,6 +13,7 @@ Zero external Python dependencies: uses standard library exclusively.
 """
 
 import os
+import shutil
 import sys
 import time
 import socket
@@ -58,7 +59,11 @@ def build_server_if_needed():
     if not os.path.exists("bin/voxel"):
         print(f"{COLOR_BLUE}Building bin/voxel binary...{COLOR_RESET}")
         os.makedirs("bin", exist_ok=True)
-        cmd = ["clang", "-Wall", "-Wextra", "-Werror", "-O3", "-Iengine/include", "-pthread"]
+        # Honour CC like the Makefile does, preferring clang when it is
+        # available and falling back to cc (the Makefile's effective
+        # compiler in this environment) instead of hardcoding clang.
+        compiler = os.environ.get("CC") or shutil.which("clang") or shutil.which("cc") or "clang"
+        cmd = [compiler, "-Wall", "-Wextra", "-Werror", "-O3", "-Iengine/include", "-pthread"]
         srcs = [f"engine/src/{f}" for f in os.listdir("engine/src") if f.endswith(".c")]
         cmd.extend(srcs)
         cmd.extend(["-o", "bin/voxel", "-lm"])

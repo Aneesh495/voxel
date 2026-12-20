@@ -15,6 +15,7 @@ Zero external Python dependencies: uses standard library exclusively.
 import os
 import sys
 import time
+import tempfile
 import socket
 import struct
 import signal
@@ -22,6 +23,7 @@ import subprocess
 import urllib.request
 import urllib.error
 import json
+from pathlib import Path
 
 DIMSE_PORT = 11115
 HTTP_PORT = 8045
@@ -229,10 +231,18 @@ def test_dimse_socket_handshake(split_rq=False):
     finally:
         sock.close()
 
+def test_source_build_identity():
+    binary = Path("bin/voxel").resolve()
+    with tempfile.TemporaryDirectory() as outside_checkout:
+        version = subprocess.check_output([binary, "--version"], cwd=outside_checkout, text=True)
+    assert any(line.startswith("voxel engine version: ") for line in version.splitlines()), version
+    assert "voxel package version: unpackaged source build" in version.splitlines(), version
+
 def main():
     print(f"\n{COLOR_BOLD}=== Voxel End-to-End Network Integration Test Suite ==={COLOR_RESET}\n")
     
     build_server_if_needed()
+    test_source_build_identity()
     generate_phantom_data()
 
     server_cmd = [

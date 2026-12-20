@@ -195,6 +195,21 @@ make bench
 
 ---
 
+## Build and package identity
+
+`bin/voxel --version` reports the engine and package versions separately. A
+normal source build reports `unpackaged source build` as the package version.
+For a release archive, build from a clean checkout with the intended release tag
+and compare the resulting executable's package version to the archive manifest.
+
+```sh
+make clean
+make CPPFLAGS="-DVOXEL_PACKAGE_VERSION='\"v0.1.0-example\"'"
+./bin/voxel --version
+```
+
+---
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

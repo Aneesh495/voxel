@@ -6,6 +6,10 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
+#ifndef VOXEL_PACKAGE_VERSION
+#define VOXEL_PACKAGE_VERSION "unpackaged source build"
+#endif
+
 static volatile bool g_running = true;
 
 static void handle_sigint(int sig) {
@@ -16,7 +20,8 @@ static void handle_sigint(int sig) {
 static void print_banner(void) {
     printf("========================================================================\n");
     printf("  voxel: High-Performance DICOM 3.0 PACS & Volumetric Tomography Engine \n");
-    printf("  Version %s | Dual DIMSE (11112) & DICOMweb (8042)\n", VOXEL_VERSION_STRING);
+    printf("  Engine version %s | Dual DIMSE (11112) & DICOMweb (8042)\n", VOXEL_VERSION_STRING);
+    printf("  Package version: %s\n", VOXEL_PACKAGE_VERSION);
     printf("========================================================================\n\n");
 }
 
@@ -332,7 +337,8 @@ int main(int argc, char **argv) {
     } else if (strcmp(subcmd, "phantom") == 0 || strcmp(subcmd, "generate-sample") == 0) {
         return cmd_phantom(argc, argv);
     } else if (strcmp(subcmd, "version") == 0 || strcmp(subcmd, "--version") == 0) {
-        printf("voxel version %s\n", VOXEL_VERSION_STRING);
+        printf("voxel engine version: %s\n", VOXEL_VERSION_STRING);
+        printf("voxel package version: %s\n", VOXEL_PACKAGE_VERSION);
         printf("Protocol Standard: DICOM 3.0 (NEMA PS3 / ISO 12052) & DICOMweb PS3.18\n");
         printf("Volumetric Engine: Trilinear MPR (Axial, Coronal, Sagittal) & Ray-Cast MIP\n");
         return 0;

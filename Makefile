@@ -21,7 +21,7 @@ $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
 $(TARGET): $(SRCS) | $(BIN_DIR)
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 
 $(BIN_DIR)/test_%: tests/test_%.c $(LIB_SRCS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) $(LIB_SRCS) $< -o $@ $(LDFLAGS)

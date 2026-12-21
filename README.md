@@ -208,6 +208,16 @@ make CPPFLAGS="-DVOXEL_PACKAGE_VERSION='\"v0.1.0-example\"'"
 ./bin/voxel --version
 ```
 
+From a detached, extracted preview, run the check with the expected version
+from its manifest (use the script from the release source checkout):
+
+```sh
+sh /path/to/voxel/tests/check_package_version.sh ./bin/voxel v0.1.0-example
+```
+
+A missing or mismatched package version exits nonzero even if the engine
+version is correct.
+
 ---
 
 ## License

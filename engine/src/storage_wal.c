@@ -24,8 +24,7 @@ static void ensure_parent_dir(const char *filepath) {
     }
 }
 
-static uint32_t calc_crc32(const uint8_t *data, size_t len) {
-    uint32_t crc = 0xFFFFFFFFu;
+static uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t len) {
     for (size_t i = 0; i < len; i++) {
         uint32_t byte_val = (crc ^ data[i]) & 0xFFu;
         for (int j = 0; j < 8; j++) {
@@ -37,7 +36,11 @@ static uint32_t calc_crc32(const uint8_t *data, size_t len) {
         }
         crc = (crc >> 8) ^ byte_val;
     }
-    return ~crc;
+    return crc;
+}
+
+static uint32_t calc_crc32(const uint8_t *data, size_t len) {
+    return ~crc32_update(0xFFFFFFFFu, data, len);
 }
 
 bool storage_wal_append(
@@ -47,7 +50,7 @@ bool storage_wal_append(
     const uint8_t *payload,
     size_t payload_len
 ) {
-    if (!wal_path) return false;
+    if (!wal_path || payload_len > UINT32_MAX || (payload_len && !payload)) return false;
     ensure_parent_dir(wal_path);
     FILE *f = fopen(wal_path, "ab");
     if (!f) return false;
@@ -61,28 +64,16 @@ bool storage_wal_append(
     uint32_t plen = (uint32_t)payload_len;
     memcpy(hdr + 14, &plen, 4);
 
-    // Compute CRC over header and payload
-    uint32_t crc = calc_crc32(hdr, 18);
-    if (payload && payload_len > 0) {
-        // Multi-part CRC: compute over combined stream
-        size_t total = 18 + payload_len;
-        uint8_t *combined = (uint8_t *)malloc(total);
-        if (combined) {
-            memcpy(combined, hdr, 18);
-            memcpy(combined + 18, payload, payload_len);
-            crc = calc_crc32(combined, total);
-            free(combined);
-        }
-    }
+    // Stream the checksum across the header and payload without allocating a copy.
+    uint32_t crc = crc32_update(0xFFFFFFFFu, hdr, sizeof hdr);
+    crc = ~crc32_update(crc, payload, payload_len);
 
-    fwrite(hdr, 1, 18, f);
-    if (payload && payload_len > 0) {
-        fwrite(payload, 1, payload_len, f);
-    }
-    fwrite(&crc, 1, 4, f);
-    fflush(f);
-    fclose(f);
-    return true;
+    bool ok = fwrite(hdr, 1, sizeof hdr, f) == sizeof hdr;
+    if (ok && payload_len) ok = fwrite(payload, 1, payload_len, f) == payload_len;
+    if (ok) ok = fwrite(&crc, 1, sizeof crc, f) == sizeof crc;
+    if (fflush(f) != 0) ok = false;
+    if (fclose(f) != 0) ok = false;
+    return ok;
 }
 
 bool storage_wal_replay(const char *wal_path, storage_hierarchy_t *h) {

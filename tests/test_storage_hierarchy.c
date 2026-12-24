@@ -88,10 +88,34 @@ static void test_cas_and_wal(void) {
     printf("PASSED\n");
 }
 
+static void test_wal_append_rejects_invalid_record_and_write_failure(void) {
+    const char *path = "data/test_invalid.wal";
+    unlink(path);
+    assert(!storage_wal_append(path, 1, 1, NULL, 1));
+    assert(access(path, F_OK) != 0);
+#if SIZE_MAX > UINT32_MAX
+    const uint8_t single = 0;
+    assert(!storage_wal_append(path, 1, 1, &single, (size_t)UINT32_MAX + 1));
+    assert(access(path, F_OK) != 0);
+#endif
+    assert(storage_wal_append(path, 1, 2, NULL, 0));
+    FILE *f = fopen(path, "rb");
+    assert(f && fseek(f, 0, SEEK_END) == 0 && ftell(f) == 22);
+    assert(fclose(f) == 0);
+    unlink(path);
+#ifdef __linux__
+    if (access("/dev/full", W_OK) == 0) {
+        const uint8_t payload[] = {1, 2, 3};
+        assert(!storage_wal_append("/dev/full", 1, 1, payload, sizeof(payload)));
+    }
+#endif
+}
+
 int main(void) {
     printf("=== Storage Hierarchy, CAS, & WAL Unit Test Suite ===\n");
     test_relational_hierarchy();
     test_cas_and_wal();
+    test_wal_append_rejects_invalid_record_and_write_failure();
     printf("=== All Storage Hierarchy Unit Tests Passed! ===\n\n");
     return 0;
 }

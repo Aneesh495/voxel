@@ -131,6 +131,33 @@ static void test_projections(void) {
     printf("PASSED\n");
 }
 
+static void test_projection_full_range_and_empty_interval(void) {
+    volume_grid_t *g = volume_grid_create(2, 2, 2, 1.0, 1.0, 1.0);
+    assert(g != NULL);
+    uint8_t pixels[4];
+    size_t w = 99, h = 99;
+    window_level_t wl = { .center = 0.0, .width = 65536.0 };
+    for (size_t z = 0; z < 2; ++z)
+        for (size_t y = 0; y < 2; ++y)
+            for (size_t x = 0; x < 2; ++x)
+                volume_grid_set(g, x, y, z, -20000);
+    for (int plane = MPR_PLANE_AXIAL; plane <= MPR_PLANE_SAGITTAL; ++plane) {
+        assert(volume_render_projection(g, (mpr_plane_t)plane, PROJECTION_MIP, 0, 2, wl, pixels, &w, &h));
+        for (int i = 0; i < 4; ++i) assert(pixels[i] == volume_hu_to_display(-20000, wl));
+        assert(!volume_render_projection(g, (mpr_plane_t)plane, PROJECTION_MIP, 0, 0, wl, pixels, &w, &h));
+        assert(!volume_render_projection(g, (mpr_plane_t)plane, PROJECTION_MIP, 2, 1, wl, pixels, &w, &h));
+    }
+    for (size_t z = 0; z < 2; ++z)
+        for (size_t y = 0; y < 2; ++y)
+            for (size_t x = 0; x < 2; ++x)
+                volume_grid_set(g, x, y, z, 20000);
+    for (int plane = MPR_PLANE_AXIAL; plane <= MPR_PLANE_SAGITTAL; ++plane) {
+        assert(volume_render_projection(g, (mpr_plane_t)plane, PROJECTION_MINIP, 0, 2, wl, pixels, &w, &h));
+        for (int i = 0; i < 4; ++i) assert(pixels[i] == volume_hu_to_display(20000, wl));
+    }
+    volume_grid_destroy(g);
+}
+
 int main(void) {
     printf("=== Volumetric Reconstruction & MPR Unit Test Suite ===\n");
     test_volume_grid_access();
@@ -138,6 +165,7 @@ int main(void) {
     test_window_level_contrast();
     test_mpr_slice_rendering();
     test_projections();
+    test_projection_full_range_and_empty_interval();
     printf("=== All Volumetric MPR Unit Tests Passed! ===\n\n");
     return 0;
 }

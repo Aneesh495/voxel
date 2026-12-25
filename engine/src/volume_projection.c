@@ -11,20 +11,23 @@ bool volume_render_projection(
     size_t *out_w,
     size_t *out_h
 ) {
-    if (!g || !out_pixels || !out_w || !out_h) return false;
+    if (!g || !g->voxels || !out_pixels || !out_w || !out_h || depth_count == 0) return false;
+    if (mode != PROJECTION_MIP && mode != PROJECTION_MINIP && mode != PROJECTION_AIP) return false;
 
     switch (plane) {
         case MPR_PLANE_AXIAL: {
             size_t w = g->dim_x;
             size_t h = g->dim_y;
+            if (start_depth >= g->dim_z) return false;
+            size_t available = g->dim_z - start_depth;
+            size_t max_z = start_depth + (depth_count < available ? depth_count : available);
             *out_w = w;
             *out_h = h;
-            size_t max_z = (start_depth + depth_count < g->dim_z) ? (start_depth + depth_count) : g->dim_z;
 
             for (size_t y = 0; y < h; y++) {
                 for (size_t x = 0; x < w; x++) {
-                    double max_hu = -10000.0;
-                    double min_hu = 10000.0;
+                    double max_hu = INT16_MIN;
+                    double min_hu = INT16_MAX;
                     double sum_hu = 0.0;
                     double count = 0.0;
 
@@ -52,15 +55,17 @@ bool volume_render_projection(
         case MPR_PLANE_CORONAL: {
             size_t w = g->dim_x;
             size_t h = g->dim_z;
+            if (start_depth >= g->dim_y) return false;
+            size_t available = g->dim_y - start_depth;
+            size_t max_y = start_depth + (depth_count < available ? depth_count : available);
             *out_w = w;
             *out_h = h;
-            size_t max_y = (start_depth + depth_count < g->dim_y) ? (start_depth + depth_count) : g->dim_y;
 
             for (size_t r = 0; r < h; r++) {
                 size_t z = h - 1 - r;
                 for (size_t x = 0; x < w; x++) {
-                    double max_hu = -10000.0;
-                    double min_hu = 10000.0;
+                    double max_hu = INT16_MIN;
+                    double min_hu = INT16_MAX;
                     double sum_hu = 0.0;
                     double count = 0.0;
 
@@ -88,15 +93,17 @@ bool volume_render_projection(
         case MPR_PLANE_SAGITTAL: {
             size_t w = g->dim_y;
             size_t h = g->dim_z;
+            if (start_depth >= g->dim_x) return false;
+            size_t available = g->dim_x - start_depth;
+            size_t max_x = start_depth + (depth_count < available ? depth_count : available);
             *out_w = w;
             *out_h = h;
-            size_t max_x = (start_depth + depth_count < g->dim_x) ? (start_depth + depth_count) : g->dim_x;
 
             for (size_t r = 0; r < h; r++) {
                 size_t z = h - 1 - r;
                 for (size_t y = 0; y < w; y++) {
-                    double max_hu = -10000.0;
-                    double min_hu = 10000.0;
+                    double max_hu = INT16_MIN;
+                    double min_hu = INT16_MAX;
                     double sum_hu = 0.0;
                     double count = 0.0;
 
